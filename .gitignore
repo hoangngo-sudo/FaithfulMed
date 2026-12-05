@@ -30,7 +30,7 @@ data/baseline_50_gemini_outputs.csv
 *.ckpt
 *.pt
 *.faiss
-chroma/
+# chroma/
 
 # ADK web session state
 .adk/
