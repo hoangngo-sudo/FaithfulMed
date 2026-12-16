@@ -1,36 +1,40 @@
 # FaithfulMed: A Multi-Agent System for Faithful, Patient-Friendly Medical Explanations
+## Host company: Google
 
 ## Team
 
 | Name             | GitHub handle  | Contribution                                                             |
 |------------------|----------------|--------------------------------------------------------------------------|
 | Jenna Hunte      | @jehunte       | Break Through Tech Coach                                                 |
-| Claudia Jimenez  | @cjimenez909   | Break Through Tech Fellow                                                |
-| Hoang Ngo        | @hoangngo-sudo | Break Through Tech Fellow                                                |
-| Sarada Varshini  | @saraa-siva    | Break Through Tech Fellow                                                |
-| Katelyn Louie    | @katelynlouie  | Break Through Tech Fellow                                                |
-| Tionge Kabwe     | @KettyKay      | Break Through Tech Fellow                                                |
-| Milka Zekarias   | @MilkaZek      | Break Through Tech Fellow                                                |
-| Samuel Tuffour   | @samueltuffour | Break Through Tech Fellow                                                |
-| Jaiden Ha        | @jaidenha      | Break Through Tech Fellow                                                |
+| Hoang Ngo        | @hoangngo-sudo | MedlinePlus & MTSamples EDA, Simplifier Agent (LLM), UI                                               |
+| Katelyn Louie    | @katelynlouie  | MTSamples EDA, RAG Architecture (ChromaDB/Gemini), Simplifier Agent (Schemas & Ablation)                                               |
+| Tionge Kabwe     | @KettyKay      | MedAESQA EDA, Single-Agent Gemini Baseline, Verifier Agent, Ablation|
+| Claudia Jimenez  | @cjimenez909   | Success Metrics, Readability Agent, Ablation                                               |
+| Milka Zekarias   | @MilkaZek      | Extractor Agent, Ablation                                               |
+| Samuel Tuffour   | @samueltuffour | Extractor Agent, Pipeline Configuration, UI, Demo                                                |
+| Jaiden Ha        | @jaidenha      | Gemini Baseline, Verifier & Refiner Agent, Evaluation (Error Analysis & Ablation)                                                |
 
+## Project Highlights
+* Reduced AI hallucinations from **12%** (single Gemini baseline) to **4%** using a 5-agent pipeline
+* Improved patient readability to an 8th-grade level (Flesch-Kincaid 7.87) for **86%** of generated explanations
+* Processed and indexed 2,403 MedlinePlus medical passages into ChromaDB for grounded, factual retrieval
 
-## The problem
+## Project Overview
 
-Medical documentation is written by clinicians for other clinicians, not for the patients. When patients leave an appointment with clinical notes filled with dense jargon, they are left to bridge a wide health-literacy gap on their own. Too often, that gap leads to misunderstood care plans, missed medications, and worse health outcomes
+Medical documentation is written by clinicians for other clinicians, not for the patients. When patients leave an appointment with clinical notes filled with dense jargon, they are left to bridge a wide health literacy gap on their own. Too often, that gap leads to misunderstood diagnoses and care plans, missed medications, and worse health outcomes.
 
-LLMs are naturally good at translating complex text into plain English, which makes them an obvious candidate for helping patients understand their own records. The catch is that standard generative models also have a habit of smoothing over uncertainty by inventing details the original note never stated. In casual writing, a small hallucination can be an annoyance; in a patient-facing medical tool, an invented symptom can cause real harm.
-
-## Our solution
+LLMs are naturally good at translating complex text into plain English, which makes them an obvious candidate for helping patients understand their own records. The catch is that standard generative models can also tend to hallucinate or invent notes that never existed in the original record. In casual writing, a small hallucination can be an annoyance; in a patient-facing medical tool, an invented symptom can cause real harm.
 
 Instead of asking a single model to do everything at once, FaithfulMed breaks the translation process into five narrow, specialized agents running in a fixed sequence. Because the path never branches unpredictably, every run is deterministic and every transformation can be audited.
 
-Our goal is to produce patient explanations that:
+Our goal is to produce patient explanations that are:
 1. readable at or below an 8th-grade level;
 2. faithful to the source note, with no claim the note does not support;
 3. better than a single prompted model on both counts.
 
-## Core research question
+With FaithfulMed, Google can leverage an agentic system to help close the health literacy gap in the U.S. or even globally, providing millions of patients with medical information that is readable and true to source.
+
+### Core research question
 
 > Does a pipeline of specialized agents produce explanations that are both more readable and more faithful than a single well-prompted LLM, and which agents carry that difference?
 
@@ -108,6 +112,17 @@ These datasets support development and evaluation.
 
 MedAESQA provides human evidence-relation labels for Verifier calibration. MTSamples provides clinical notes for end-to-end simplification experiments.
 
+## Data Exploration & Cleaning
+
+![Histogram showing the frequency distribution of word counts in MTSamples notes](./mtsamples_visual.png)
+To understand the input complexity, we analyzed the word counts of the **MTSamples** notes. The distribution is heavily right-skewed, with a median of **397 words** per note. This insight proved that most notes are **too long** to pass entirely into a single LLM context window without losing accuracy, which justified our decision to build the **Extractor** to pull out only the critical clinical facts first.
+
+
+![Data cleaning and preparation flow showing raw, cleaned, and used data counts for MTSamples, MedlinePlus, and MedAESQA](./data_cleaning_chart.png)
+
+*   **MTSamples:** Removed 2,661 duplicate rows and dropped notes under 10 words to prevent data leakage into our test set
+*   **MedlinePlus:** Filtered out Spanish translations and chunked English topics into ~193-word passages for RAG system
+*   **MedAESQA:** Isolated 100 contradicted claims to create a balanced 400-pair evaluation set 
 
 ## Architecture and agents
 
@@ -133,6 +148,33 @@ MedAESQA provides human evidence-relation labels for Verifier calibration. MTSam
 
 ## Results and evaluation
 
+### Single-Agent Gemini Baseline
+
+To evaluate the effectiveness of FaithfulMed's multi-agent architecture, we developed a single-agent baseline using Gemini. The baseline provides a reference point for determining whether specialized agents offer measurable improvements over a single LLM call.
+
+Unlike FaithfulMed, which separates extraction, simplification, readability assessment, verification, and refinement into specialized stages, the baseline generates a patient-friendly medical explanation through a single model call.
+
+#### Evaluation Approach
+
+- Evaluated the baseline and multi-agent pipeline using the same 50 MTSamples clinical notes.
+- Compared outputs using readability, faithfulness, and hallucination metrics.
+- Used the Verifier to assess factual consistency and identify unsupported medical claims.
+- Analyzed differences between single-agent generation and the specialized multi-agent architecture.
+
+Gemini was selected as the baseline to provide a relevant comparison within the project's Google AI ecosystem and to investigate the benefits of agent specialization.
+
+#### Baseline Findings
+
+| Metric | Single-Agent Gemini | FaithfulMed |
+|---|---:|---:|
+| Explanations at grade 8 or below | 24% | 86% |
+| Notes containing hallucinations | 12% | 4% |
+| Faithfulness | 97% | 98% |
+
+The multi-agent pipeline improved readability by 53 percentage points and reduced the proportion of notes containing hallucinations by 11 percentage points. However, both approaches achieved the same measured faithfulness score, indicating that the benefits of the multi-agent architecture were primarily observed in readability and hallucination reduction.
+
+**Implementation:** [Single-Agent Gemini Baseline Notebook](notebooks/final-single-gemini-baseline.ipynb)
+
 ### Targets
 
 These targets come from the [success rubric](SUCCESS_RUBRIC.md).
@@ -149,20 +191,28 @@ The Verifier also has a separate target of Cohen's κ ≥ 0.6.
 
 ### Findings
 
-These are placeholders. Each line gets a number when its run finishes.
+We ran FaithfulMed and a single Gemini call on the same 50 MTSamples notes. 46 finished; 4 failed in the Extractor because its source quotes did not match the note exactly. The scores below come from our Verifier unless noted.
 
-- Readability: pending the ablation run.
-- Faithfulness: pending the comparison against the single-model baseline.
-- Hallucination detection: pending the held-out test set.
-- Which agent matters most: pending the ablation analysis.
-- Model leaderboard: pending, Gemini against Gemma 2 and the external model.
+| Metric | FaithfulMed | One Gemini call | Target |
+|--------|-------------|-----------------|--------|
+| Notes with a hallucination | **4%** | 12% | under 10% |
+| Explanations at grade 8 or below | **86%** | 24% | 80% or more |
+| Faithfulness | **95%** | 95% | 85% or more |
 
-### Artifacts
+All three targets are met. Faithfulness is the same as the baseline, so the multi-agent gain shows up in hallucinations and readability, not in the faithfulness score.
 
-- An ablation table, one row per removed agent, showing the effect on readability and faithfulness.
-- A confusion matrix for the Verifier against the human labels.
-- A leaderboard with faithfulness, readability, latency, and cost per model.
-- An error analysis of which content goes wrong most often: lab values, drug names, procedures.
+**Which stage matters.** Hallucination after each stage: 7% after the Simplifier, 17% after Readability, 2% after the Verifier and Refiner. Pushing the text simpler is where most meaning slipped; the Verifier and Refiner loop is what brings it back under target. On its first pass the Refiner fixed the hallucination in 6 of the 10 notes sent back and introduced none.
+
+**Verifier agreement.** Against the human labels in MedAESQA, the Verifier reached a Cohen's κ of 0.37, below our 0.60 target. Its flags still need a human check.
+
+Full tables, by content type and assertion status, are in `evaluation/error_analysis_out/report.md` (produced by `evaluation/error_analysis.py`).
+
+### Known gaps and next steps
+
+- **Readability** sometimes shifts tense or certainty ("I will hold" becomes "was held"). The rewrite needs to keep tense, certainty and severity.
+- **Extractor** failed on 4 of 50 notes over near-exact quotes. Mapping close quotes back to the note would let all 50 run.
+- **Verifier** κ is 0.37. Next is a hand check of its flags, then a two-agent debate, aiming for 0.60.
+- Stretch goals: Spanish explanations, and comparing Gemini with Gemma.
 
 
 ## Getting started
@@ -278,4 +328,4 @@ Samaneh Kazemi Nafchi, our Challenge Advisor from Google, reviewed the technical
 
 Google provided the Agent Development Kit, Gemini API access, and the Gemma open models, and framed the challenge around trustworthy AI and equitable access.
 
-Last updated November 2026.
+Last updated December 2026.
